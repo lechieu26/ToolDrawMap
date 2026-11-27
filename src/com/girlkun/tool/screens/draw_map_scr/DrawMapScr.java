@@ -425,24 +425,8 @@ public class DrawMapScr extends JInternalFrame implements com.girlkun.tool.main.
          this.tile = new BufferedImage[nTile + 1];
 
          for (int i = 0; i < nTile; i++) {
+            // Preserve tile artwork; collision markers are drawn by TileMapLayer.
             this.tile[i] = img.getSubimage(0, i * 24, 24, 24);
-            List<Integer> tileType = this.tilesetTypeData.tileType.get(i + 1);
-            if (tileType != null) {
-               List<Integer> list = new ArrayList<>();
-
-               for (int tile : tileType) {
-                  if ((tile == 2 || tile == 4 || tile == 8 || tile == 8192) && !list.contains(tile)) {
-                     list.add(tile);
-                  }
-               }
-
-               if (list.size() == 4) {
-                  Graphics g = this.tile[i].getGraphics();
-                  g.setColor(Color.pink);
-                  g.fillRect(0, 0, 24, 24);
-                  g.dispose();
-               }
-            }
          }
 
          BufferedImage eraser = new BufferedImage(24, 24, 2);
@@ -1538,6 +1522,7 @@ public class DrawMapScr extends JInternalFrame implements com.girlkun.tool.main.
 
             this.mapName = rs.getString("name");
             this.mapId = mapId;
+            this.resetMapSymmetry();
             this.waypointList.readTextWaypoint(rs.getString("waypoints"));
             this.mobList.readTextMob(rs.getString("mobs"));
             this.npcList.readDataNpc(rs.getString("npcs"));
@@ -2042,6 +2027,7 @@ public class DrawMapScr extends JInternalFrame implements com.girlkun.tool.main.
 
             this.mapName = rs.getString("name");
             this.mapId = mapId;
+            this.resetMapSymmetry();
             this.waypointList.readTextWaypoint(rs.getString("waypoints"));
             this.mobList.readTextMob(rs.getString("mobs"));
             this.npcList.readDataNpc(rs.getString("npcs"));
@@ -2105,6 +2091,16 @@ public class DrawMapScr extends JInternalFrame implements com.girlkun.tool.main.
 
    private void jCheckBox4ActionPerformed(ActionEvent evt) {
       this.isDebugMouse = this.jCheckBox4.isSelected();
+   }
+
+   // TileMap.isDoubleMap() defaults plus the server's map-148 flag.
+   private void resetMapSymmetry() {
+      int id = this.mapId;
+      this.isMapDouble = id == 45 || id == 46 || id == 48 || id == 51 || id == 52
+            || id == 103 || id == 112 || id == 113 || id == 115 || id == 117
+            || id == 118 || id == 119 || id == 120 || id == 125 || id == 129
+            || id == 130 || id == 148;
+      this.jCheckBox5.setSelected(this.isMapDouble);
    }
 
    private void jCheckBox5ActionPerformed(ActionEvent evt) {
@@ -2874,6 +2870,7 @@ public class DrawMapScr extends JInternalFrame implements com.girlkun.tool.main.
       this.layerPaintScreen = new BufferedImage(Math.max(1, w * 24), Math.max(1, h * 24), 2);
       this.mapName = null;
       this.mapId = -1;
+      this.resetMapSymmetry();
       this.layers.clear();
       this.layers.add(new BgItemLayer(this, this.bgItemL1, w, h));
       this.layers.add(new TileMapLayer(this, w, h));

@@ -18,17 +18,25 @@ public class BgItemMap {
    }
 
    public void draw(Graphics2D g, DrawMapScr drawMapScr) {
-      if (this.temp != null) {
-         if (this.temp.getLayer() == 4 && drawMapScr.is3D) {
-            g.drawImage(this.temp.getImage(), this.x + this.temp.getDx() - drawMapScr.camera.camX / 10, this.y + this.temp.getDy(), null);
-         } else {
-            g.drawImage(this.temp.getImage(), this.x + this.temp.getDx(), this.y + this.temp.getDy(), null);
-            if (this.temp.getLayer() == 1 && drawMapScr.isMapDouble) {
-               BufferedImage image = this.temp.getImage();
-               g.drawImage(Util.flipImageX(image), drawMapScr.mapWidth - (this.x + this.temp.getDx()) - image.getWidth(), this.y + this.temp.getDy(), null);
-            }
-         }
+      if (this.temp == null) return;
+      BufferedImage image = this.temp.getImage();
+      if (image == null) return;
+      int drawX = this.x + this.temp.getDx();
+      int drawY = this.y + this.temp.getDy();
+      if (this.temp.getLayer() == 4 && drawMapScr.is3D) {
+         drawX -= drawMapScr.camera.camX / 10;
       }
+      g.drawImage(image, drawX, drawY, null);
+      if (drawMapScr.isMapDouble && canMirrorImage(this.temp.getImageId())) {
+         g.drawImage(Util.flipImageX(image), drawMapScr.mapWidth - drawX - image.getWidth(), drawY, null);
+      }
+   }
+
+   // Keep aligned with the image exclusions in the client's BgItem.paint().
+   public static boolean canMirrorImage(int id) {
+      return id > 137 && id != 156 && id != 159 && id != 157 && id != 165
+            && id != 167 && id != 168 && id != 169 && id != 170 && id != 238
+            && (id < 241 || id >= 266);
    }
 
    public BgItemTemplate getTemp() {
