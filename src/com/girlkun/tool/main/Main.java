@@ -57,6 +57,7 @@ public class Main extends JFrame {
     private JButton btnCreateItemIcon;
     private JButton btnMobEditor;
     private JButton btnImageScaler;
+    private JButton btnBackgroundAligner;
     private JButton btnTeaShopManager;
     private JButton btnCreateNPC;
     private JButton btnDbConfig;
@@ -189,6 +190,16 @@ public class Main extends JFrame {
         btnImageScaler.setMaximumSize(new java.awt.Dimension(Short.MAX_VALUE, 45));
         btnImageScaler.addActionListener(this::btnImageScalerActionPerformed);
         jToolBar1.add(btnImageScaler);
+
+        btnBackgroundAligner = new JButton();
+        btnBackgroundAligner.setBackground(new Color(46, 125, 50));
+        btnBackgroundAligner.setForeground(Color.WHITE);
+        btnBackgroundAligner.setText("Căn Background");
+        btnBackgroundAligner.setFocusable(false);
+        btnBackgroundAligner.setFont(new Font("SansSerif", Font.BOLD, 14));
+        btnBackgroundAligner.setMaximumSize(new java.awt.Dimension(Short.MAX_VALUE, 45));
+        btnBackgroundAligner.addActionListener(e -> openBackgroundAligner());
+        jToolBar1.add(btnBackgroundAligner);
 
         JButton btnIndexedConverter = new JButton("Indexed Converter");
         btnIndexedConverter.setBackground(new Color(37, 99, 235));
@@ -495,6 +506,20 @@ public class Main extends JFrame {
         } catch (java.beans.PropertyVetoException e) {
             e.printStackTrace();
         }
+    }
+
+    private void openBackgroundAligner() {
+        for (javax.swing.JInternalFrame frame : desktop.getAllFrames()) {
+            if (frame instanceof com.girlkun.tool.screens.draw_map_scr.BackgroundAlignerDialog) {
+                try { if (frame.isIcon()) frame.setIcon(false); frame.setSelected(true); frame.moveToFront(); }
+                catch (java.beans.PropertyVetoException e) { e.printStackTrace(); }
+                return;
+            }
+        }
+        com.girlkun.tool.screens.draw_map_scr.BackgroundAlignerDialog dialog =
+                new com.girlkun.tool.screens.draw_map_scr.BackgroundAlignerDialog();
+        desktop.add(dialog); dialog.setLocation(0, 0); dialog.setVisible(true);
+        try { dialog.setSelected(true); } catch (java.beans.PropertyVetoException e) { e.printStackTrace(); }
     }
 
     private void btnTeaShopManagerActionPerformed(ActionEvent evt) {
