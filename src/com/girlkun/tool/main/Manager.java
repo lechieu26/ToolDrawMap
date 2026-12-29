@@ -372,8 +372,14 @@ public class Manager {
    }
 
    private void loadTileType() {
-      try {
-         DataInputStream dis = new DataInputStream(new FileInputStream(com.girlkun.tool.utils.PathConfig.getDataPath() + "/map/tile_set_info"));
+      this.tile_set_type.clear();
+      java.io.File tileSetFile = new java.io.File(com.girlkun.tool.utils.PathConfig.getDataPath(), "map/tile_set_info");
+      if (!tileSetFile.isFile()) {
+         Logger.error("Không tìm thấy file tile_set_info tại: " + tileSetFile.getPath()
+               + " (Vui lòng kiểm tra lại Path Data trong Cấu hình Database & Data Path)\n");
+         return;
+      }
+      try (DataInputStream dis = new DataInputStream(new FileInputStream(tileSetFile))) {
          int nTileset = dis.readUnsignedByte();
 
          for (int i = 0; i < nTileset; i++) {

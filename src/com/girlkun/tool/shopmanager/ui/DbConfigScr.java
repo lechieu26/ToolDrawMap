@@ -7,8 +7,14 @@ import com.girlkun.tool.shopmanager.utils.ConfigManager;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.util.Base64;
 import java.util.concurrent.*;
 
 /**
@@ -204,22 +210,35 @@ public class DbConfigScr extends JInternalFrame {
 
     private void chooseDataFolder() {
         String cur = txtDataPath.getText().trim();
-        String selectedDir = chooseNativeFolder("Chọn thư mục Data Server", cur);
-        if (selectedDir != null && !selectedDir.trim().isEmpty()) {
-            java.io.File selected = new java.io.File(selectedDir);
-            String relPath = com.girlkun.tool.utils.PathConfig.toRelativePath(selected.getAbsolutePath());
-            txtDataPath.setText(relPath);
+        if (System.getProperty("os.name", "").toLowerCase().contains("win")) {
+            chooseWindowsFolder("Chọn thư mục Data Server", cur);
+            return;
+        }
+        File selected = chooseSwingFolder("Chọn thư mục Data Server", cur);
+        if (selected != null) {
+            applySelectedDataFolder(selected);
+        }
+    }
 
-            // Kiểm tra tự động file config trong folder được chọn
-            java.io.File cfgFile = new java.io.File(selected, "config/config.properties");
-            if (!cfgFile.exists()) {
-                cfgFile = new java.io.File(selected, "config.properties");
+    private void applySelectedDataFolder(File selected) {
+        String relPath = com.girlkun.tool.utils.PathConfig.toRelativePath(selected.getAbsolutePath());
+        txtDataPath.setText(relPath);
+
+        // Kiểm tra tự động file config trong folder được chọn (hoặc thư mục cha của data)
+        File cfgFile = new File(selected, "config/config.properties");
+        if (!cfgFile.exists()) {
+            cfgFile = new File(selected, "config.properties");
+        }
+        if (!cfgFile.exists() && selected.getParentFile() != null) {
+            File parentCfg = new File(selected.getParentFile(), "Config.properties");
+            if (parentCfg.exists()) {
+                cfgFile = parentCfg;
             }
-            if (cfgFile.exists()) {
-                String relCfg = com.girlkun.tool.utils.PathConfig.toRelativePath(cfgFile.getAbsolutePath());
-                txtConfigPath.setText(relCfg);
-                loadFromConfigFile(relCfg);
-            }
+        }
+        if (cfgFile.exists()) {
+            String relCfg = com.girlkun.tool.utils.PathConfig.toRelativePath(cfgFile.getAbsolutePath());
+            txtConfigPath.setText(relCfg);
+            loadFromConfigFile(relCfg, false);
         }
     }
 
@@ -247,91 +266,214 @@ public class DbConfigScr extends JInternalFrame {
             java.io.File selectedFile = new java.io.File(dirName, fileName);
             String relCfg = com.girlkun.tool.utils.PathConfig.toRelativePath(selectedFile.getAbsolutePath());
             txtConfigPath.setText(relCfg);
-            loadFromConfigFile(relCfg);
 
-            // Nếu ô Data Path trống hoặc chưa thiết lập, thử suy ra data path từ config path
-            java.io.File parent = selectedFile.getParentFile();
-            if (parent != null && parent.getName().equalsIgnoreCase("config")) {
-                java.io.File dataDir = parent.getParentFile();
-                if (dataDir != null) {
-                    txtDataPath.setText(com.girlkun.tool.utils.PathConfig.toRelativePath(dataDir.getAbsolutePath()));
+            // Chỉ giữ nguyên Data Path nếu người dùng đã chọn/nhập một thư mục tồn tại;
+            // chỉ tự động gợi ý Data Path khi ô đang trống hoặc đường dẫn hiện tại không tồn tại.
+            String curData = txtDataPath.getText().trim();
+            boolean hasValidDataPath = !curData.isEmpty() && new File(curData).isDirectory();
+            loadFromConfigFile(relCfg, !hasValidDataPath);
+
+            if (!hasValidDataPath && (txtDataPath.getText().trim().isEmpty() || !new File(txtDataPath.getText().trim()).isDirectory())) {
+                java.io.File parent = selectedFile.getParentFile();
+                if (parent != null && parent.getName().equalsIgnoreCase("config")) {
+                    java.io.File dataDir = parent.getParentFile();
+                    if (dataDir != null && dataDir.isDirectory()) {
+                        txtDataPath.setText(com.girlkun.tool.utils.PathConfig.toRelativePath(dataDir.getAbsolutePath()));
+                    }
+                } else if (parent != null) {
+                    java.io.File siblingData = new java.io.File(parent, "data");
+                    if (siblingData.isDirectory()) {
+                        txtDataPath.setText(com.girlkun.tool.utils.PathConfig.toRelativePath(siblingData.getAbsolutePath()));
+                    }
                 }
             }
         }
     }
 
-    private String chooseNativeFolder(String title, String initialPath) {
-        if (System.getProperty("os.name", "").toLowerCase().contains("win")) {
-            try {
-                String initDir = "";
-                if (initialPath != null && !initialPath.trim().isEmpty()) {
-                    java.io.File f = new java.io.File(initialPath);
-                    if (f.exists()) {
-                        initDir = f.getAbsolutePath();
-                    }
-                }
+    private void chooseWindowsFolder(String title, String initialPath) {
+        String initialFolder = resolveInitialFolder(initialPath);
+        long ownerPid = ProcessHandle.current().pid();
+        btnBrowseData.setEnabled(false);
 
-                String script = "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8;\n"
-                        + "Add-Type -AssemblyName System.Windows.Forms;\n"
-                        + "$dlg = New-Object System.Windows.Forms.FolderBrowserDialog;\n"
-                        + "$dlg.Description = '" + (title != null ? title.replace("'", "''") : "Chọn thư mục") + "';\n"
-                        + "$dlg.ShowNewFolderButton = $true;\n"
-                        + "$dlg.AutoUpgradeEnabled = $true;\n";
-                if (!initDir.isEmpty()) {
-                    script += "$dlg.SelectedPath = '" + initDir.replace("'", "''") + "';\n";
-                }
-                script += "if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {\n"
-                        + "    Write-Output $dlg.SelectedPath\n"
-                        + "}\n";
-
-                String encoded = java.util.Base64.getEncoder().encodeToString(
-                        script.getBytes(java.nio.charset.StandardCharsets.UTF_16LE)
-                );
-
-                ProcessBuilder pb = new ProcessBuilder(
+        new SwingWorker<File, Void>() {
+            @Override
+            protected File doInBackground() throws Exception {
+                String encoded = Base64.getEncoder().encodeToString(
+                        WINDOWS_FOLDER_PICKER.getBytes(StandardCharsets.UTF_16LE));
+                ProcessBuilder builder = new ProcessBuilder(
                         "powershell.exe",
                         "-NoProfile",
                         "-ExecutionPolicy", "Bypass",
                         "-STA",
-                        "-EncodedCommand", encoded
-                );
-                pb.redirectErrorStream(true);
-                Process p = pb.start();
+                        "-WindowStyle", "Hidden",
+                        "-EncodedCommand", encoded);
+                builder.environment().put("FOLDER_PICKER_TITLE", title != null ? title : "Chọn thư mục");
+                builder.environment().put("FOLDER_PICKER_INITIAL_FOLDER", initialFolder);
+                builder.environment().put("FOLDER_PICKER_OWNER_PID", Long.toString(ownerPid));
 
-                String selected = null;
-                try (java.io.BufferedReader reader = new java.io.BufferedReader(
-                        new java.io.InputStreamReader(p.getInputStream(), "UTF-8"))) {
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        String trimmed = line.trim();
-                        if (!trimmed.isEmpty() && new java.io.File(trimmed).isDirectory()) {
-                            selected = trimmed;
-                        }
+                String result = readPickerResult(builder);
+                if (result.isEmpty()) {
+                    return null;
+                }
+                File folder = new File(result);
+                if (!folder.isDirectory()) {
+                    throw new IOException("Thư mục không hợp lệ: " + result);
+                }
+                return folder;
+            }
+
+            @Override
+            protected void done() {
+                btnBrowseData.setEnabled(true);
+                try {
+                    File folder = get();
+                    if (folder != null) {
+                        applySelectedDataFolder(folder);
+                    }
+                } catch (Exception e) {
+                    // Fallback sang JFileChooser nếu không thể mở Windows Explorer dialog
+                    File fallback = chooseSwingFolder(title, initialPath);
+                    if (fallback != null) {
+                        applySelectedDataFolder(fallback);
                     }
                 }
-                p.waitFor();
-                if (selected != null && !selected.isEmpty()) {
-                    return selected;
-                }
-            } catch (Exception ignored) {
+            }
+        }.execute();
+    }
+
+    private String resolveInitialFolder(String initialPath) {
+        if (initialPath != null && !initialPath.trim().isEmpty()) {
+            File f = new File(initialPath.trim());
+            if (f.isDirectory()) {
+                return f.getAbsolutePath();
+            }
+            if (f.exists() && f.getParentFile() != null && f.getParentFile().isDirectory()) {
+                return f.getParentFile().getAbsolutePath();
             }
         }
+        return new File(".").getAbsoluteFile().toPath().normalize().toString();
+    }
 
-        // Fallback: JFileChooser
+    private File chooseSwingFolder(String title, String initialPath) {
         JFileChooser chooser = new JFileChooser();
         chooser.setDialogTitle(title != null ? title : "Chọn thư mục");
         chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
         chooser.setAcceptAllFileFilterUsed(false);
         if (initialPath != null && !initialPath.trim().isEmpty()) {
-            chooser.setCurrentDirectory(new java.io.File(initialPath));
+            File f = new File(initialPath.trim());
+            if (f.exists()) {
+                chooser.setCurrentDirectory(f.isDirectory() ? f : f.getParentFile());
+            }
         }
         if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-            return chooser.getSelectedFile().getAbsolutePath();
+            return chooser.getSelectedFile();
         }
         return null;
     }
 
+    private static String readPickerResult(ProcessBuilder builder) throws IOException, InterruptedException {
+        Path errorFile = Files.createTempFile("explorer-folder-picker-", ".log");
+        Process process = null;
+        try {
+            builder.redirectErrorStream(false);
+            builder.redirectError(errorFile.toFile());
+            process = builder.start();
+            String result = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+            int exitCode = process.waitFor();
+            if (exitCode != 0) {
+                String error = Files.readString(errorFile, StandardCharsets.UTF_8).trim();
+                throw new IOException(error.isEmpty() ? "PowerShell exit code: " + exitCode : error);
+            }
+            return result;
+        } finally {
+            if (process != null && process.isAlive()) {
+                process.destroyForcibly().waitFor();
+            }
+            Files.deleteIfExists(errorFile);
+        }
+    }
+
+    // Dùng IFileDialog với FOS_PICKFOLDERS để mở hộp thoại Windows Explorer hiện đại
+    private static final String WINDOWS_FOLDER_PICKER = """
+            $ErrorActionPreference = 'Stop'
+            $ProgressPreference = 'SilentlyContinue'
+            [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+            Add-Type -TypeDefinition @'
+            using System;
+            using System.Runtime.InteropServices;
+            public static class ExplorerFolderPicker {
+                [ComImport, Guid("42f85136-db7e-439c-85f1-e4075d135fc8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+                interface IFileDialog {
+                    [PreserveSig] int Show(IntPtr owner);
+                    void SetFileTypes(uint count, IntPtr types);
+                    void SetFileTypeIndex(uint index);
+                    void GetFileTypeIndex(out uint index);
+                    void Advise(IntPtr events, out uint cookie);
+                    void Unadvise(uint cookie);
+                    void SetOptions(uint options);
+                    void GetOptions(out uint options);
+                    void SetDefaultFolder(IShellItem folder);
+                    void SetFolder(IShellItem folder);
+                    void GetFolder(out IShellItem folder);
+                    void GetCurrentSelection(out IShellItem item);
+                    void SetFileName([MarshalAs(UnmanagedType.LPWStr)] string name);
+                    void GetFileName(out IntPtr name);
+                    void SetTitle([MarshalAs(UnmanagedType.LPWStr)] string title);
+                    void SetOkButtonLabel([MarshalAs(UnmanagedType.LPWStr)] string label);
+                    void SetFileNameLabel([MarshalAs(UnmanagedType.LPWStr)] string label);
+                    void GetResult(out IShellItem item);
+                }
+                [ComImport, Guid("43826d1e-e718-42ee-bc55-a1e261c37bfe"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+                interface IShellItem {
+                    void BindToHandler(IntPtr context, ref Guid handler, ref Guid iid, out IntPtr result);
+                    void GetParent(out IShellItem parent);
+                    void GetDisplayName(uint format, out IntPtr name);
+                    void GetAttributes(uint mask, out uint attributes);
+                    void Compare(IShellItem item, uint hint, out int order);
+                }
+                [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
+                static extern void SHCreateItemFromParsingName(string path, IntPtr context, ref Guid iid, out IShellItem item);
+                public static string Pick(IntPtr owner, string title, string initialFolder) {
+                    var dialog = (IFileDialog)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7")));
+                    try {
+                        uint options;
+                        dialog.GetOptions(out options);
+                        dialog.SetOptions(options | 0x20u | 0x40u | 0x800u);
+                        if (!string.IsNullOrEmpty(title)) {
+                            dialog.SetTitle(title);
+                        }
+                        if (!string.IsNullOrEmpty(initialFolder) && System.IO.Directory.Exists(initialFolder)) {
+                            IShellItem initial;
+                            Guid iid = typeof(IShellItem).GUID;
+                            SHCreateItemFromParsingName(initialFolder, IntPtr.Zero, ref iid, out initial);
+                            try { dialog.SetFolder(initial); }
+                            finally { Marshal.ReleaseComObject(initial); }
+                        }
+                        int result = dialog.Show(owner);
+                        if (result == unchecked((int)0x800704C7)) return null;
+                        Marshal.ThrowExceptionForHR(result);
+                        IShellItem selected;
+                        dialog.GetResult(out selected);
+                        try {
+                            IntPtr path;
+                            selected.GetDisplayName(0x80058000u, out path);
+                            try { return Marshal.PtrToStringUni(path); }
+                            finally { Marshal.FreeCoTaskMem(path); }
+                        } finally { Marshal.ReleaseComObject(selected); }
+                    } finally { Marshal.ReleaseComObject(dialog); }
+                }
+            }
+            '@
+            $owner = (Get-Process -Id $env:FOLDER_PICKER_OWNER_PID).MainWindowHandle
+            $folder = [ExplorerFolderPicker]::Pick($owner, $env:FOLDER_PICKER_TITLE, $env:FOLDER_PICKER_INITIAL_FOLDER)
+            if ($null -ne $folder) { [Console]::Write($folder) }
+            """;
+
     private void loadFromConfigFile(String configFilePath) {
+        loadFromConfigFile(configFilePath, true);
+    }
+
+    private void loadFromConfigFile(String configFilePath, boolean updateDataPath) {
         DbConfig cfg = ConfigManager.load(configFilePath);
         txtDbHost.setText(cfg.host);
         txtDbPort.setText(String.valueOf(cfg.port));
@@ -339,8 +481,9 @@ public class DbConfigScr extends JInternalFrame {
         txtDbPass.setText(cfg.password);
         txtDbName.setText(cfg.database);
         cbDbType.setSelectedIndex(cfg.dbType == DbConfig.DB_NRO_ARN ? 1 : 0);
-        if (cfg.dataPath != null && !cfg.dataPath.trim().isEmpty()) {
-            txtDataPath.setText(cfg.dataPath);
+        if (updateDataPath && cfg.dataPath != null && !cfg.dataPath.trim().isEmpty()
+                && new File(cfg.dataPath.trim()).isDirectory()) {
+            txtDataPath.setText(cfg.dataPath.trim());
         }
     }
 

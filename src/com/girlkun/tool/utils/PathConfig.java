@@ -50,10 +50,68 @@ public class PathConfig {
             } catch (Exception e) {
                 e.printStackTrace();
             }
+
+            // Nếu đường dẫn cấu hình cũ không còn tồn tại (ví dụ đổi thư mục/máy), tự động dò lại đường dẫn tương đối hợp lệ
+            if (!isValidDataDir(dataPath)) {
+                String fallbackData = findExistingDataPath();
+                if (fallbackData != null) {
+                    dataPath = fallbackData;
+                    if (!new File(configPath).isFile()) {
+                        String fallbackConfig = findExistingConfigPath(fallbackData);
+                        if (fallbackConfig != null) {
+                            configPath = fallbackConfig;
+                        }
+                    }
+                    saveToolConfig(dataPath, configPath);
+                }
+            }
         } else {
-            // Kiểm tra nếu data/data không tồn tại nhưng có server data khác thì giữ mặc định
+            String fallbackData = findExistingDataPath();
+            if (fallbackData != null) {
+                dataPath = fallbackData;
+                String fallbackConfig = findExistingConfigPath(fallbackData);
+                if (fallbackConfig != null) {
+                    configPath = fallbackConfig;
+                }
+            }
             saveToolConfig(dataPath, configPath);
         }
+    }
+
+    private static boolean isValidDataDir(String path) {
+        if (path == null || path.trim().isEmpty()) {
+            return false;
+        }
+        return new File(path, "map/tile_set_info").isFile();
+    }
+
+    private static String findExistingDataPath() {
+        String[] candidates = {
+            DEFAULT_DATA_PATH,
+            "../SERVER_NRO/data"
+        };
+        for (String candidate : candidates) {
+            if (isValidDataDir(candidate)) {
+                return normalizePath(candidate);
+            }
+        }
+        return null;
+    }
+
+    private static String findExistingConfigPath(String resolvedDataPath) {
+        String[] candidates = {
+            resolvedDataPath + "/config/config.properties",
+            resolvedDataPath + "/config.properties",
+            resolvedDataPath + "/../Config.properties",
+            resolvedDataPath + "/../config.properties"
+        };
+        for (String candidate : candidates) {
+            File f = new File(candidate);
+            if (f.isFile()) {
+                return normalizePath(toRelativePath(f.getAbsolutePath()));
+            }
+        }
+        return null;
     }
 
     /**

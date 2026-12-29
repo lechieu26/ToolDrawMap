@@ -6,7 +6,9 @@ import com.girlkun.tool.screens.draw_map_scr.DrawMapScr;
 import com.girlkun.tool.screens.npc_scr.CreateNPCScr;
 import com.girlkun.tool.screens.server.ServerRunnerScr;
 import com.girlkun.tool.screens.mob_reward.MobRewardScr;
+import com.girlkun.tool.screens.spin_item.SpinItemScr;
 import com.girlkun.tool.screens.part_scr.AddSkinScr;
+import com.girlkun.tool.screens.skin_aura.SkinAuraScr;
 import com.girlkun.tool.screens.effect_scr.EffectEditor;
 import com.girlkun.tool.screens.effect_scr.FlagBagEditor;
 import com.girlkun.tool.screens.mob_scr.MobEditor;
@@ -65,7 +67,10 @@ public class Main extends JFrame {
     private JButton btnCreateBoss;
     private JButton btnEffectEditor;
     private JButton btnMobReward;
+    private JButton btnSpinItem;
     private JButton btnAddSkin;
+    private JButton btnSkinAura;
+    private JButton btnCreateSkill;
     private JDesktopPane desktop;
     private JMenu jMenu1;
     private JMenuBar jMenuBar1;
@@ -269,6 +274,16 @@ public class Main extends JFrame {
         btnMobReward.addActionListener(this::btnMobRewardActionPerformed);
         jToolBar1.add(btnMobReward);
 
+        btnSpinItem = new JButton();
+        btnSpinItem.setBackground(new Color(148, 0, 211));
+        btnSpinItem.setForeground(Color.WHITE);
+        btnSpinItem.setText("Spin Item");
+        btnSpinItem.setFocusable(false);
+        btnSpinItem.setFont(new Font("SansSerif", Font.BOLD, 14));
+        btnSpinItem.setMaximumSize(new java.awt.Dimension(Short.MAX_VALUE, 45));
+        btnSpinItem.addActionListener(this::btnSpinItemActionPerformed);
+        jToolBar1.add(btnSpinItem);
+
         btnAddSkin = new JButton();
         btnAddSkin.setBackground(new Color(0, 128, 0));
         btnAddSkin.setForeground(Color.WHITE);
@@ -278,6 +293,26 @@ public class Main extends JFrame {
         btnAddSkin.setMaximumSize(new java.awt.Dimension(Short.MAX_VALUE, 45));
         btnAddSkin.addActionListener(this::btnAddSkinActionPerformed);
         jToolBar1.add(btnAddSkin);
+
+        btnSkinAura = new JButton();
+        btnSkinAura.setBackground(new Color(123, 31, 162));
+        btnSkinAura.setForeground(Color.WHITE);
+        btnSkinAura.setText("Skin Aura");
+        btnSkinAura.setFocusable(false);
+        btnSkinAura.setFont(new Font("SansSerif", Font.BOLD, 14));
+        btnSkinAura.setMaximumSize(new java.awt.Dimension(Short.MAX_VALUE, 45));
+        btnSkinAura.addActionListener(this::btnSkinAuraActionPerformed);
+        jToolBar1.add(btnSkinAura);
+
+        btnCreateSkill = new JButton();
+        btnCreateSkill.setBackground(new Color(0, 150, 136));
+        btnCreateSkill.setForeground(Color.WHITE);
+        btnCreateSkill.setText("Create Skill");
+        btnCreateSkill.setFocusable(false);
+        btnCreateSkill.setFont(new Font("SansSerif", Font.BOLD, 14));
+        btnCreateSkill.setMaximumSize(new java.awt.Dimension(Short.MAX_VALUE, 45));
+        btnCreateSkill.addActionListener(evt -> openCreateSkill());
+        jToolBar1.add(btnCreateSkill);
 
         jPanel1.setPreferredSize(new Dimension(1200, 950));
         jPanel1.setLayout(new BorderLayout());
@@ -446,23 +481,30 @@ public class Main extends JFrame {
         }
     }
 
+    private java.io.File findRelativeFile(String relativePath, int maxLevels) throws Exception {
+        // Support IDE, dist JAR and packaged app launches, including paths with spaces.
+        java.io.File codeLocation = new java.io.File(
+                Main.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        java.io.File[] roots = {new java.io.File(System.getProperty("user.dir")),
+            codeLocation.isDirectory() ? codeLocation : codeLocation.getParentFile()};
+        for (java.io.File root : roots) {
+            for (int level = 0; root != null && level < maxLevels; level++, root = root.getParentFile()) {
+                java.io.File target = new java.io.File(root, relativePath);
+                if (target.isFile()) {
+                    return target;
+                }
+            }
+        }
+        return null;
+    }
+
     private void openIndexedConverter() {
         try {
-            // Support IDE, dist JAR and packaged app launches, including paths with spaces.
-            java.io.File codeLocation = new java.io.File(
-                    Main.class.getProtectionDomain().getCodeSource().getLocation().toURI());
-            java.io.File[] roots = {new java.io.File(System.getProperty("user.dir")),
-                codeLocation.isDirectory() ? codeLocation : codeLocation.getParentFile()};
-            for (java.io.File root : roots) {
-                for (int level = 0; root != null && level < 4; level++, root = root.getParentFile()) {
-                    java.io.File executable = new java.io.File(root,
-                            "external tools/ConvertImgToIndexedMode.exe");
-                    if (executable.isFile()) {
-                        new ProcessBuilder(executable.getAbsolutePath())
-                                .directory(executable.getParentFile()).start();
-                        return;
-                    }
-                }
+            java.io.File executable = findRelativeFile("external tools/ConvertImgToIndexedMode.exe", 4);
+            if (executable != null) {
+                new ProcessBuilder(executable.getAbsolutePath())
+                        .directory(executable.getParentFile()).start();
+                return;
             }
             javax.swing.JOptionPane.showMessageDialog(this,
                     "Không tìm thấy external tools/ConvertImgToIndexedMode.exe",
@@ -471,6 +513,25 @@ public class Main extends JFrame {
             javax.swing.JOptionPane.showMessageDialog(this,
                     "Không thể mở Indexed Converter: " + error.getMessage(),
                     "Indexed Converter", javax.swing.JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void openCreateSkill() {
+        try {
+            java.io.File startScript = findRelativeFile("SkillCreate/start.bat", 6);
+            if (startScript != null) {
+                new ProcessBuilder("cmd", "/c", "start", "\"Create Skill\"", startScript.getName())
+                        .directory(startScript.getParentFile())
+                        .start();
+                return;
+            }
+            javax.swing.JOptionPane.showMessageDialog(this,
+                    "Không tìm thấy SkillCreate/start.bat",
+                    "Create Skill", javax.swing.JOptionPane.ERROR_MESSAGE);
+        } catch (Exception error) {
+            javax.swing.JOptionPane.showMessageDialog(this,
+                    "Không thể mở Create Skill: " + error.getMessage(),
+                    "Create Skill", javax.swing.JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -698,8 +759,44 @@ public class Main extends JFrame {
         openMobReward();
     }
 
+    private void btnSpinItemActionPerformed(ActionEvent evt) {
+        openSpinItem();
+    }
+
+    private void openSpinItem() {
+        minimizeAllFrames();
+        for (javax.swing.JInternalFrame frame : desktop.getAllFrames()) {
+            if (frame instanceof SpinItemScr) {
+                try {
+                    if (frame.isIcon()) {
+                        frame.setIcon(false);
+                    }
+                    frame.setSelected(true);
+                    frame.moveToFront();
+                } catch (java.beans.PropertyVetoException e) {
+                    e.printStackTrace();
+                }
+                return;
+            }
+        }
+
+        SpinItemScr spinItemScr = new SpinItemScr();
+        desktop.add(spinItemScr);
+        spinItemScr.setLocation(0, 0);
+        spinItemScr.setVisible(true);
+        try {
+            spinItemScr.setSelected(true);
+        } catch (java.beans.PropertyVetoException e) {
+            e.printStackTrace();
+        }
+    }
+
     private void btnAddSkinActionPerformed(ActionEvent evt) {
         openAddSkin();
+    }
+
+    private void btnSkinAuraActionPerformed(ActionEvent evt) {
+        openSkinAura();
     }
 
     private void openMobReward() {
@@ -757,6 +854,34 @@ public class Main extends JFrame {
         addSkinScr.setVisible(true);
         try {
             addSkinScr.setSelected(true);
+        } catch (java.beans.PropertyVetoException e) {
+            e.printStackTrace();
+        }
+    }
+
+    private void openSkinAura() {
+        minimizeAllFrames();
+        for (javax.swing.JInternalFrame frame : desktop.getAllFrames()) {
+            if (frame instanceof SkinAuraScr) {
+                try {
+                    if (frame.isIcon()) {
+                        frame.setIcon(false);
+                    }
+                    frame.setSelected(true);
+                    frame.moveToFront();
+                } catch (java.beans.PropertyVetoException e) {
+                    e.printStackTrace();
+                }
+                return;
+            }
+        }
+
+        SkinAuraScr skinAuraScr = new SkinAuraScr();
+        desktop.add(skinAuraScr);
+        skinAuraScr.setLocation(0, 0);
+        skinAuraScr.setVisible(true);
+        try {
+            skinAuraScr.setSelected(true);
         } catch (java.beans.PropertyVetoException e) {
             e.printStackTrace();
         }
