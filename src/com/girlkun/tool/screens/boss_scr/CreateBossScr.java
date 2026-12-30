@@ -2076,10 +2076,10 @@ public class CreateBossScr extends JInternalFrame {
                 }
                 else g2d.drawString("Aura " + selectedAuraId + ": chưa có ảnh preview", 10, 40);
             }
-            // Draw Order: Aura -> Leg -> Body -> Head
+            // Draw Order: Aura -> Head -> Leg -> Body (Body đè lên Head và Leg giống client)
+            drawPart(g2d, "head", cx, cy);
             drawPart(g2d, "leg", cx, cy);
             drawPart(g2d, "body", cx, cy);
-            drawPart(g2d, "head", cx, cy);
         }
 
         private void drawPart(Graphics2D g2d, String type, int cx, int cy) {

@@ -1514,10 +1514,10 @@ public class SkinAuraScr extends JInternalFrame {
                 aura.drawLayer(g2d, 0, auraFrame, cx, cy, 1.0);
             }
 
-            // 2. Nhân vật: Leg -> Body -> Head
+            // 2. Nhân vật: Head -> Leg -> Body (Body vẽ sau cùng để đè lên Head và Leg giống client)
+            drawPart(g2d, "head", cx, cy);
             drawPart(g2d, "leg", cx, cy);
             drawPart(g2d, "body", cx, cy);
-            drawPart(g2d, "head", cx, cy);
 
             // 3. Aura layer 1 (trước nhân vật)
             if (aura != null) {
